@@ -1,0 +1,10 @@
+{
+  "name": "nebulous",
+  "version": "1.0.0",
+  "description": "Open source Nebula client",
+  "author": "Radian LLC <contact+nebulous@radian.codes>",
+  "license": "MIT",
+  "dependencies": {
+    "create-expo-app": "^2.1.1"
+  }
+}
