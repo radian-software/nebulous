@@ -1,3 +1,4 @@
+import { decode as decodeB64 } from "base-64";
 import setCookie from "set-cookie-parser";
 
 export default class NebulaClient {
@@ -17,7 +18,7 @@ export default class NebulaClient {
     this.jwt = "";
     this.jwtExpiry = new Date(0);
 
-    this.needToReadStorage = false;
+    this.needToReadStorage = true;
     this.needToWriteStorage = false;
   }
 
@@ -41,7 +42,7 @@ export default class NebulaClient {
       this.needToReadStorage = false;
     }
     const gracePeriod = 60 * 1000;
-    if (new Date() - this.apiTokenExpiry < gracePeriod) {
+    if (new Date() - this.apiTokenExpiry > gracePeriod) {
       const resp = await fetch("https://nebula.tv/auth/login/", {
         method: "POST",
         headers: {
@@ -85,20 +86,20 @@ export default class NebulaClient {
           "Failed to find nebula_auth.apiToken set-cookie header",
         );
       }
-      if (new Date() - apiTokenExpiry < gracePeriod * 2) {
+      if (new Date() - apiTokenExpiry > gracePeriod * 2) {
         throw new Error("Got API token that is already about to expire");
       }
       this.apiToken = apiToken;
       this.apiTokenExpiry = apiTokenExpiry;
       this.needToWriteStorage = true;
     }
-    if (new Date() - this.jwtExpiry < gracePeriod) {
+    if (new Date() - this.jwtExpiry > gracePeriod) {
       const resp = await fetch(
         "https://users.api.nebula.app/api/v1/authorization/",
         {
           method: "POST",
           headers: {
-            authorization: `Token ${apiToken}`,
+            authorization: `Token ${this.apiToken}`,
           },
         },
       );
@@ -113,8 +114,8 @@ export default class NebulaClient {
       }
       const jwt = `${(await resp.json()).token}`;
       let [jwtHeader, jwtInfo, _] = jwt.split(".");
-      jwtHeader = JSON.parse(jwtHeader);
-      jwtInfo = JSON.parse(jwtInfo);
+      jwtHeader = JSON.parse(decodeB64(jwtHeader));
+      jwtInfo = JSON.parse(decodeB64(jwtInfo));
       if (jwtHeader.typ !== "JWT") {
         throw new Error("Got unexpected JWT format");
       }
@@ -131,7 +132,7 @@ export default class NebulaClient {
       if (isNaN(jwtExpiry)) {
         throw new Error("Failed to parse JWT expiry date");
       }
-      if (new Date() - jwtExpiry < gracePeriod * 2) {
+      if (new Date() - jwtExpiry > gracePeriod * 2) {
         throw new Error("Got JWT that is already about to expire");
       }
       this.jwt = jwt;

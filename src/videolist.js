@@ -66,9 +66,11 @@ export default ({ settings }) => {
     );
   }
   if (!state.authenticated) {
-    <View style={styles.container}>
-      <Text>Authenticating...</Text>
-    </View>;
+    return (
+      <View style={styles.container}>
+        <Text>Authenticating...</Text>
+      </View>
+    );
   }
   return (
     <View style={styles.container}>
