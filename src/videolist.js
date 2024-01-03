@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import NebulaClient from "./apiclient";
 import styles from "./styles";
+import { statePatcher } from "./utils";
 
 export default ({ settings }) => {
   if (!settings.available) {
@@ -22,11 +25,54 @@ export default ({ settings }) => {
     );
   }
   const [state, setState] = useState({
-    status: "AUTHENTICATING",
+    client: null,
+    authenticated: false,
+    errorMessage: null,
   });
+  const patchState = statePatcher(setState);
+  useEffect(() => {
+    const client = new NebulaClient(
+      settings.values.nebulaEmailAddress,
+      settings.values.nebulaPassword,
+      {
+        read: () => AsyncStorage.getItem("apiCredentials"),
+        write: (newValue) => AsyncStorage.setItem("apiCredentials", newValue),
+      },
+    );
+    patchState({
+      client: client,
+    });
+    client
+      .authenticate(true)
+      .then(() =>
+        patchState({
+          authenticated: true,
+          errorMessage: null,
+        }),
+      )
+      .catch((err) =>
+        patchState({
+          authenticated: false,
+          errorMessage: `Failed to authenticate: ${err}`,
+        }),
+      );
+    return client.teardown;
+  }, [settings]);
+  if (state.errorMessage) {
+    return (
+      <View style={styles.container}>
+        <Text>Error authenticating: {state.errorMessage}</Text>
+      </View>
+    );
+  }
+  if (!state.authenticated) {
+    <View style={styles.container}>
+      <Text>Authenticating...</Text>
+    </View>;
+  }
   return (
     <View style={styles.container}>
-      <Text>Loaded settings!</Text>
+      <Text>Successfully authenticated!</Text>
     </View>
   );
 };

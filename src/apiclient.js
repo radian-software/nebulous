@@ -174,4 +174,8 @@ export default class NebulaClient {
       this.needToWriteStorage = false;
     }
   }
+
+  teardown() {
+    // TODO
+  }
 }
