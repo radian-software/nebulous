@@ -1,75 +1,29 @@
-import lodash from "lodash";
-import { useEffect, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useState } from "react";
 import { Button, Text, TextInput, View } from "react-native";
 
 import styles from "./styles";
+import { statePatcher } from "./utils";
 
-export default () => {
-  const defaultSettings = {
-    nebulaEmailAddress: "",
-    nebulaPassword: "",
-  };
+export default ({ settings, updateSettings }) => {
+  if (!settings.available) {
+    return (
+      <View style={styles.container}>
+        <Text>Loading settings...</Text>
+      </View>
+    );
+  }
   const [state, setState] = useState({
     status: "LOADING",
     errorMessage: "",
-    savedSettings: defaultSettings,
-    pendingSettings: defaultSettings,
+    pendingSettings: settings.values,
   });
-  const patchState = (...patches) =>
-    setState((state) => {
-      state = Object.assign({}, state);
-      for (let patch of patches) {
-        if (typeof patch === "function") {
-          patch = patch(state);
-        }
-        state = lodash.merge(state, patch);
-      }
-      return state;
-    });
+  const patchState = statePatcher(setState);
   const statusPatch = (status, errorMessage) => ({
     status: status,
     errorMessage: errorMessage || "",
   });
-  useEffect(() => {
-    AsyncStorage.getItem("settings")
-      .then((json) => {
-        try {
-          let settings = JSON.parse(json) || {};
-          settings = {
-            nebulaEmailAddress: `${settings.nebulaEmailAddress || ""}`,
-            nebulaPassword: `${settings.nebulaPassword || ""}`,
-          };
-          patchState(statusPatch("NO_CHANGES"), {
-            savedSettings: settings,
-            pendingSettings: settings,
-          });
-        } catch (err) {
-          patchState(
-            statusPatch(
-              "ERROR_LOADING",
-              `Got invalid settings from app storage: ${err}`,
-            ),
-          );
-        }
-      })
-      .catch((err) =>
-        patchState(
-          statusPatch(
-            "ERROR_LOADING",
-            `Could not load settings from app storage: ${err}`,
-          ),
-        ),
-      );
-  }, []);
   let saveButtonText = "Save changes";
   switch (state.status) {
-    case "LOADING":
-      saveButtonText = "Loading settings...";
-      break;
-    case "ERROR_LOADING":
-      saveButtonText = "Error loading!";
-      break;
     case "NO_CHANGES":
       saveButtonText = "No changes to save";
       break;
@@ -120,15 +74,8 @@ export default () => {
         <Button
           onPress={() => {
             patchState(statusPatch("SAVING_CHANGES"));
-            AsyncStorage.setItem(
-              "settings",
-              JSON.stringify(state.pendingSettings),
-            )
-              .then(() =>
-                patchState(statusPatch("CHANGES_SAVED"), (state) => ({
-                  savedSettings: state.pendingSettings,
-                })),
-              )
+            updateSettings(state.pendingSettings)
+              .then(() => patchState(statusPatch("CHANGES_SAVED")))
               .catch((err) =>
                 patchState(
                   statusPatch(
