@@ -14,13 +14,13 @@ export default ({ settings, updateSettings }) => {
   }
   const [state, setState] = useState({
     status: "LOADING",
-    errorMessage: "",
+    errorMessage: null,
     pendingSettings: settings.values,
   });
   const patchState = statePatcher(setState);
   const statusPatch = (status, errorMessage) => ({
     status: status,
-    errorMessage: errorMessage || "",
+    errorMessage: errorMessage || null,
   });
   let saveButtonText = "Save changes";
   switch (state.status) {

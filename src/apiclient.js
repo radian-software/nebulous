@@ -22,10 +22,22 @@ export default class NebulaClient {
     this.needToWriteStorage = false;
   }
 
+  async _raiseForStatus(resp, when) {
+    if (!resp.ok) {
+      let err = `Got status ${resp.status} ${desc}`;
+      try {
+        err += ": " + JSON.stringify(await resp.json());
+      } catch (err) {
+        //
+      }
+      throw new Error(err);
+    }
+  }
+
   async authenticate(check = false) {
     if (this.needToReadStorage) {
       try {
-        const data = JSON.parse(await storage.read());
+        const data = JSON.parse(await this.storage.read());
         let apiTokenExpiry = new Date(parseInt(data.apiTokenExpiry));
         if (!isNaN(apiTokenExpiry)) {
           this.apiToken = `${data.apiToken}`;
@@ -37,7 +49,7 @@ export default class NebulaClient {
           this.jwtExpiry = jwtExpiry;
         }
       } catch (err) {
-        //
+        console.log(err);
       }
       this.needToReadStorage = false;
     }
@@ -53,15 +65,7 @@ export default class NebulaClient {
           password: this.password,
         }),
       });
-      if (!resp.ok) {
-        let err = `Got status ${resp.status} on /auth/login request`;
-        try {
-          err += ": " + JSON.stringify(await resp.json());
-        } catch (err) {
-          //
-        }
-        throw new Error(err);
-      }
+      await this._raiseForStatus(resp, "when making /auth/login request");
       const apiToken = `${(await resp.json()).key}`;
       if (apiToken.length === 0) {
         throw new Error("Got empty API token");
@@ -103,15 +107,10 @@ export default class NebulaClient {
           },
         },
       );
-      if (!resp.ok) {
-        let err = `Got status ${resp.status} on /api/v1/authorization request`;
-        try {
-          err += ": " + JSON.stringify(await resp.json());
-        } catch (err) {
-          //
-        }
-        throw new Error(err);
-      }
+      await this._raiseForStatus(
+        resp,
+        "when making /api/v1/authorization request",
+      );
       const jwt = `${(await resp.json()).token}`;
       let [jwtHeader, jwtInfo, _] = jwt.split(".");
       jwtHeader = JSON.parse(decodeB64(jwtHeader));
@@ -148,15 +147,7 @@ export default class NebulaClient {
           },
         },
       );
-      if (!resp.ok) {
-        let err = `Got status ${resp.status} when validating JWT`;
-        try {
-          err += ": " + JSON.stringify(await resp.json());
-        } catch (err) {
-          //
-        }
-        throw new Error(err);
-      }
+      await this._raiseForStatus(resp, "when validating JWT");
       if (!(await resp.json()).results) {
         throw new Error(
           "Got unexpected response structure when validating JWT",
@@ -174,6 +165,19 @@ export default class NebulaClient {
       );
       this.needToWriteStorage = false;
     }
+  }
+
+  async getWatchLaterList() {
+    this.authenticate();
+    const resp = await fetch(
+      "https://content.api.nebula.app/user_playlists/watch-later/video_episodes/?include=engagement&orering=-added_to_playlist",
+      {
+        headers: {
+          authorization: `Bearer: ${this.jwt}`,
+        },
+      },
+    );
+    this._raiseForStatus(resp, "when fetching watch later playlist");
   }
 
   teardown() {
